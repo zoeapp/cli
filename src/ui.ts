@@ -1,4 +1,5 @@
 import { drawBox } from './prompts'
+import { formatDuration } from './args'
 import { badge as drawBadge, columnsOf, paint, processTerminal, TONE, truncate, visibleWidth } from './terminal'
 
 import type { Terminal, Tone } from './terminal'
@@ -32,6 +33,11 @@ export interface Ui {
   table(rows: ReadonlyArray<Readonly<Record<string, unknown>>>, columns?: readonly string[], options?: { maxWidth?: number }): void
   /** machine-readable output on stdout: a string as is, anything else as JSON */
   data(value: unknown): void
+  /**
+   * runs `render` every `every` ms until Ctrl-C (or `signal` aborts): the screen is cleared before each run on a
+   * terminal, under a header with the interval and the time; a failed run shows its error and the watch goes on
+   */
+  watch(every: number, render: () => Promise<void> | void, options?: { title?: string, signal?: AbortSignal }): Promise<void>
   /** runs `work` behind a spinner, then prints ✓ or ✗ with how long it took; the error goes on */
   task<T>(label: string, work: () => Promise<T> | T): Promise<T>
 }
@@ -105,6 +111,39 @@ export function createUi(terminal: Terminal = processTerminal()): Ui {
       write(rule('├', '┼', '┤'))
       cells.forEach(values => write(line(values)))
       write(rule('╰', '┴', '╯'))
+    },
+    async watch(every, render, options = {}) {
+      const stopped = new AbortController()
+      const stop = () => stopped.abort()
+      options.signal?.addEventListener('abort', stop, { once: true })
+      process.once('SIGINT', stop)
+      const pause = async () => await new Promise<void>(resolve => {
+        const done = () => {
+          clearTimeout(timer)
+          stopped.signal.removeEventListener('abort', done)
+          resolve()
+        }
+        const timer = setTimeout(done, every)
+        stopped.signal.addEventListener('abort', done, { once: true })
+      })
+      try {
+        while (!stopped.signal.aborted) {
+          if (terminal.color) {
+            terminal.output.write('\u001B[2J\u001B[H')
+          }
+          const title = options.title ? `${paint(terminal, 'bold', options.title)}  ` : ''
+          write(`${paint(terminal, 'cyan', '↻')} ${title}${paint(terminal, 'dim', `every ${formatDuration(every)} · ${new Date().toLocaleTimeString()} · Ctrl-C stops`)}`)
+          try {
+            await render()
+          } catch (err) {
+            write(`${symbol('danger', '✗')} ${paint(terminal, 'red', err instanceof Error ? err.message : String(err))}`)
+          }
+          await pause()
+        }
+      } finally {
+        process.off('SIGINT', stop)
+        options.signal?.removeEventListener('abort', stop)
+      }
     },
     data: value => terminal.data.write(`${typeof value === 'string' ? value : JSON.stringify(value, null, 2)}\n`),
     async task(label, work) {

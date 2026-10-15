@@ -85,3 +85,25 @@ describe('ui.table maxWidth', () => {
     assert.match(fake.output(), /│ connectio… │/u)
   })
 })
+
+describe('ui.watch', () => {
+  it('runs again every interval until stopped; a failed run shows its error and the watch goes on', async () => {
+    const fake = fakeTerminal()
+    const ui = createUi(fake.terminal)
+    const stop = new AbortController()
+    let runs = 0
+    await ui.watch(20, () => {
+      runs += 1
+      if (runs === 2) {
+        throw new Error('throttled')
+      }
+      if (runs === 3) {
+        stop.abort()
+      }
+    }, { title: 'status', signal: stop.signal })
+
+    assert.equal(runs, 3)
+    assert.match(fake.output(), /↻ status {2}every 20ms · .+ · Ctrl-C stops\n/u)
+    assert.match(fake.output(), /✗ throttled/u)
+  })
+})

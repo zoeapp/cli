@@ -6,8 +6,8 @@
  *   environmentOption / environmentGuard   "which environment" + the confirmation before a protected one
  *   createUi   intro / outro, ✓ ✗ ▲ messages, boxes, badges, bordered tables, spinner tasks, data on stdout
  */
-export { BUILT_IN, convert, describeChoices, normaliseName, parseArgv, resolveValues, spelling } from './args'
-export type { BooleanOption, ListOption, NumberOption, OptionSpec, OptionSpecs, ParsedArgv, StringOption, Values } from './args'
+export { BUILT_IN, convert, describeChoices, formatDuration, normaliseName, parseArgv, parseDuration, resolveValues, spelling } from './args'
+export type { BooleanOption, DurationOption, ListOption, NumberOption, OptionSpec, OptionSpecs, ParsedArgv, StringOption, Values } from './args'
 export { defineCommand, formatCommandHelp, formatProgramHelp, main, runCommand, runProgram } from './command'
 export type { CommandContext, CommandSpec, Guard, MainOptions, ProgramSpec, RunOptions } from './command'
 export { environmentGuard, environmentOption } from './environment'

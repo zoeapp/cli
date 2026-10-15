@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- A `duration` option type: `500ms`, `10s`, `1m`, `1h` (a bare number is seconds), answered in milliseconds; `min`
+  sets the shortest accepted. `parseDuration` / `formatDuration` are exported.
+- `ui.watch(every, render, { title?, signal? })`: runs `render` again every interval until Ctrl-C, clearing the
+  screen between runs under a header with the interval and the time; a failed run shows its error and the watch
+  goes on.
+
 ## 0.4.0
 
 - An option given twice (`--id 1 --id 2`) joins its values into a comma list, so a list option reads both.

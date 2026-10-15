@@ -92,3 +92,22 @@ describe('repeated options', () => {
     assert.deepEqual(await resolveValues(specs, parseArgv(['--id', '1', '--id=2', 'ID=3']), { terminal, env: {} }), { id: ['1', '2', '3'] })
   })
 })
+
+describe('durations', () => {
+  const reload = { type: 'duration', description: 'Reload every', default: '1s', min: '500ms' } as const
+
+  it('500ms, 10s, 1m, 1h and bare seconds, in milliseconds; the default is a duration too', async () => {
+    assert.equal(convert('reload', reload, '500ms'), 500)
+    assert.equal(convert('reload', reload, '10s'), 10_000)
+    assert.equal(convert('reload', reload, '1.5m'), 90_000)
+    assert.equal(convert('reload', reload, '1h'), 3_600_000)
+    assert.equal(convert('reload', reload, '5'), 5000)
+    const { terminal } = fakeTerminal({ interactive: false })
+    assert.deepEqual(await resolveValues({ reload }, parseArgv([]), { terminal, env: {} }), { reload: 1000 })
+  })
+
+  it('not a duration, or shorter than min, is an error', () => {
+    assert.throws(() => convert('reload', reload, 'soon'), /"soon" is not a duration — e\.g\. 500ms, 10s, 1m, 1h/u)
+    assert.throws(() => convert('reload', reload, '100ms'), /100ms is shorter than 500ms/u)
+  })
+})

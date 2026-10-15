@@ -96,6 +96,7 @@ Declare options as an object. The key is the option's name, and its type decides
 | `list`    | `string[]` | a comma list; `choices`, `aliases`, `all: true` (accepts `all` = every choice), `default`           |
 | `number`  | `number`   | `integer`, `min`, `max`, `default`                                                                  |
 | `boolean` | `boolean`  | `default` (false when not given); `--flag`, `--no-flag`, `FLAG=yes/no`                              |
+| `duration`| `number`   | milliseconds from `500ms`, `10s`, `1m`, `1h` (a bare number is seconds); `default` (e.g. `'1s'`), `min` |
 
 Every option also takes:
 
@@ -187,6 +188,7 @@ ui.box(['3 rows will change'], { title: 'Plan', tone: 'warning' })
 ui.keyValue({ stage: 'prod', services: 'api' })
 ui.success(`${ui.badge('PROD', 'danger')} restarted`)
 ui.divider('Logs')
+await ui.watch(10_000, () => showStatus(), { title: 'status' })   // ↻ status  every 10s · 12:00:01 · Ctrl-C stops
 ui.outro('All done')
 ui.data({ id: 1 })       // JSON on stdout
 await ui.task('migrate', () => migrate())   // ⠹ migrate (0.8 s)  →  ✓ migrate (1.4 s) / ✗ migrate (0.2 s)
@@ -231,6 +233,7 @@ option; which environments need a confirmation is decided by the guard:
 - `resolveValues(specs, parsed, { terminal, env? })`: the typed values, asking or failing as `runCommand` does.
 - `convert(key, spec, raw)`: one raw value to its type, or a `CliError`.
 - `normaliseName`, `spelling`, `describeChoices`: how names are matched and shown.
+- `parseDuration('10s')` → `10000`, `formatDuration(90000)` → `1.5m`.
 - `BUILT_IN`: the flags every command accepts (`help`, `h`, `yes`, `y`).
 
 **Help text.** `formatCommandHelp(command, terminal, invocation?)` and `formatProgramHelp(program, terminal)` return
