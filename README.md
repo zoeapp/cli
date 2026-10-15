@@ -223,3 +223,7 @@ Dependabot keeps npm and the GitHub Actions up to date.
    build, publishes to GitHub Packages and creates a GitHub release from the CHANGELOG section.
 
 Versions follow [semver](https://semver.org/). Before 1.0 a minor version may change the API.
+
+## Author
+
+Valeh Asadli

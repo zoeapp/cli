@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A small, dependency-free toolkit for friendly command-line tools: typed arguments, interactive pickers, environment guards and consistent output.",
   "license": "UNLICENSED",
-  "author": "Zoe",
+  "author": "Valeh Asadli",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zoeapp/cli.git"
