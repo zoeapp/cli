@@ -60,7 +60,8 @@ describe('ui', () => {
     const ui = createUi({ ...fake.terminal, color: true })
     await ui.task('build', () => new Promise(resolve => setTimeout(resolve, 200)))
 
-    assert.match(stripAnsi(fake.output()), /\r⠋ build \(0 ms\)\r⠙ build/u)
+    // the first frame is drawn at once, the next ~80 ms later (exact times vary by machine)
+    assert.match(stripAnsi(fake.output()), /\r⠋ build \(\d+ ms\)\r⠙ build \(\d+ ms\)/u)
     assert.match(stripAnsi(fake.output()), /✓ build \(\d+ ms\)\n$/u)
     assert.equal(visibleWidth(ui.badge('PROD', 'danger')), 6)
   })
