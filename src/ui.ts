@@ -1,5 +1,5 @@
 import { drawBox } from './prompts'
-import { badge as drawBadge, columnsOf, paint, processTerminal, TONE, visibleWidth } from './terminal'
+import { badge as drawBadge, columnsOf, paint, processTerminal, TONE, truncate, visibleWidth } from './terminal'
 
 import type { Terminal, Tone } from './terminal'
 
@@ -25,8 +25,11 @@ export interface Ui {
   badge(text: string, tone?: Tone): string
   /** aligned `key  value` lines */
   keyValue(entries: Readonly<Record<string, unknown>>): void
-  /** rows as a bordered table; `columns` picks and orders them (default: the first row's keys); numbers align right */
-  table(rows: ReadonlyArray<Readonly<Record<string, unknown>>>, columns?: readonly string[]): void
+  /**
+   * rows as a bordered table; `columns` picks and orders them (default: the first row's keys); numbers align right;
+   * `maxWidth` cuts long cells with …
+   */
+  table(rows: ReadonlyArray<Readonly<Record<string, unknown>>>, columns?: readonly string[], options?: { maxWidth?: number }): void
   /** machine-readable output on stdout: a string as is, anything else as JSON */
   data(value: unknown): void
   /** runs `work` behind a spinner, then prints ✓ or ✗ with how long it took; the error goes on */
@@ -81,12 +84,13 @@ export function createUi(terminal: Terminal = processTerminal()): Ui {
       const width = Math.max(0, ...keys.map(key => key.length))
       keys.forEach(key => write(`  ${paint(terminal, 'dim', key.padEnd(width))}  ${cell(entries[key])}`))
     },
-    table(rows, columns) {
+    table(rows, columns, options) {
       const keys = columns ?? Object.keys(rows[0] ?? {})
       if (keys.length === 0) {
         return
       }
-      const cells = rows.map(row => keys.map(key => cell(row[key])))
+      const fit = (text: string) => (options?.maxWidth ? truncate(text, options.maxWidth) : text)
+      const cells = rows.map(row => keys.map(key => fit(cell(row[key]).replace(/\s+/gu, ' '))))
       const numeric = keys.map((_key, index) => rows.length > 0 && rows.every(row => typeof row[keys[index] ?? ''] === 'number'))
       const widths = keys.map((key, index) => Math.max(visibleWidth(key), ...cells.map(line => visibleWidth(line[index] ?? ''))))
       const pad = (text: string, index: number) => {

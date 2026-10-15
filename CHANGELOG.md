@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
+- An option given twice (`--id 1 --id 2`) joins its values into a comma list, so a list option reads both.
+- `main(target, { onExit, exit })`: cleanup after the command whatever its outcome (close a database), and an
+  optional `process.exit` for scripts whose open handles would keep them alive.
+- `ui.table(rows, columns, { maxWidth })` cuts long cells with …; `truncate(text, width)` is exported.
 - `environmentOption` no longer takes `protected`: it did nothing. Which environments are confirmed is decided by
   `environmentGuard`.
 - README: a reference section for every export and every prompt option.

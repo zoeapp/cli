@@ -76,3 +76,12 @@ describe('ui', () => {
     assert.doesNotMatch(fake.data(), /hello/u)
   })
 })
+
+describe('ui.table maxWidth', () => {
+  it('cuts long cells with …, and flattens line breaks', () => {
+    const fake = fakeTerminal()
+    createUi(fake.terminal).table([{ error: 'connection refused\nat socket' }], undefined, { maxWidth: 10 })
+
+    assert.match(fake.output(), /│ connectio… │/u)
+  })
+})

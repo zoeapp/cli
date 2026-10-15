@@ -77,6 +77,12 @@ export function visibleWidth(text: string): number {
   return [...stripAnsi(text)].length
 }
 
+/** Shortens text to `width` columns, ending in … when cut (for plain text: ANSI codes would be cut too). */
+export function truncate(text: string, width: number): string {
+  const characters = [...text]
+  return characters.length > width ? `${characters.slice(0, Math.max(0, width - 1)).join('')}…` : text
+}
+
 /** The terminal's width, 80 when it cannot tell. */
 export function columnsOf(terminal: Terminal): number {
   return terminal.output.columns && terminal.output.columns > 20 ? terminal.output.columns : 80

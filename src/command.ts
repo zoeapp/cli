@@ -194,11 +194,28 @@ export async function runProgram(program: ProgramSpec, argv: readonly string[] =
   }
 }
 
-/** For a script's last line: runs it and sets the process exit code. `BUILT_IN` flags work everywhere. */
-export function main(target: CommandSpec<any> | ProgramSpec, options: RunOptions = {}): void {
+export interface MainOptions extends RunOptions {
+  /** runs after the command, whatever its outcome: close database connections, queues, … */
+  onExit?: () => Promise<void> | void
+  /** end the process once done (for scripts whose open handles would keep it alive) */
+  exit?: boolean
+}
+
+/** For a script's last line: runs it, then `onExit`, and sets the process exit code. `BUILT_IN` flags work everywhere. */
+export function main(target: CommandSpec<any> | ProgramSpec, options: MainOptions = {}): void {
   const run = 'commands' in target ? runProgram(target, process.argv.slice(2), options) : runCommand(target, process.argv.slice(2), options)
-  void run.then(code => {
-    process.exitCode = code
+  void run.then(async code => {
+    let exitCode = code
+    try {
+      await options.onExit?.()
+    } catch (err) {
+      process.stderr.write(`cleanup failed: ${err instanceof Error ? err.message : String(err)}\n`)
+      exitCode = exitCode || 1
+    }
+    process.exitCode = exitCode
+    if (options.exit) {
+      process.exit(exitCode)
+    }
   })
 }
 

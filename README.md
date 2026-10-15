@@ -111,7 +111,8 @@ terminal), then the `default`. A `required` option still missing after that is a
 
 **Spelling.** Option `batchSize` can be passed as `--batch-size 50`, `--batch-size=50`, `BATCH_SIZE=50` or
 `batch-size=50`. An empty value (`STAGE=`, which is what `make` passes for an unset variable) counts as not given. An
-unknown argument is an error, so typos never pass silently.
+unknown argument is an error, so typos never pass silently. An option given twice (`--id 1 --id 2`) joins into a comma
+list, which a `list` option reads as both values.
 
 **Built-in flags** on every command: `--help` / `-h`, and `--yes` / `-y` (confirm guards, for scripts and CI).
 
@@ -129,7 +130,9 @@ defineCommand({ name, description, group?, options?, examples?, guard?, run })
 - `runCommand(command, argv?, options?)` runs one command and resolves to its exit code (it never throws).
 - `runProgram({ name, description, commands }, argv?, options?)`: the first argument names the command. With no command
   and a terminal it shows a menu to pick from; with `--help`, or no terminal, it prints the commands by `group`.
-- `main(commandOrProgram)` runs it and sets `process.exitCode`. Use it as the last line of a script.
+- `main(commandOrProgram, { onExit?, exit? })` runs it and sets `process.exitCode`. Use it as the last line of a
+  script; `onExit` runs afterwards whatever happened (close a database connection), `exit: true` ends the process for
+  scripts whose open handles would keep it alive.
 
 **Exit codes:**
 
@@ -179,7 +182,7 @@ ui.error('failed')       // ✗ failed
 ui.info('note')          // ℹ note
 ui.detail('more')        //   more (dimmed)
 ui.heading('Status')
-ui.table(rows, ['service', 'running'])   // bordered, numbers right-aligned
+ui.table(rows, ['service', 'running'], { maxWidth: 60 })   // bordered, numbers right-aligned, long cells cut with …
 ui.box(['3 rows will change'], { title: 'Plan', tone: 'warning' })
 ui.keyValue({ stage: 'prod', services: 'api' })
 ui.success(`${ui.badge('PROD', 'danger')} restarted`)
@@ -190,7 +193,7 @@ await ui.task('migrate', () => migrate())   // ⠹ migrate (0.8 s)  →  ✓ mig
 ```
 
 `ui.badge` answers a string to put inside any message. The building blocks are exported too: `badge`, `keyCap`,
-`drawBox`, `paint` (ANSI styles, a no-op without colours), `stripAnsi`, `visibleWidth`, `TONE` and `SYMBOL`.
+`drawBox`, `paint` (ANSI styles, a no-op without colours), `stripAnsi`, `visibleWidth`, `truncate`, `TONE` and `SYMBOL`.
 
 Messages go to **stderr**, data to **stdout**. Colours (and spinners and redrawn cards) are off when stderr isn't a
 terminal, or when `NO_COLOR` is set: everything then prints as plain text.

@@ -82,6 +82,11 @@ export function normaliseName(name: string): string {
 export function parseArgv(argv: readonly string[], shorts: Readonly<Record<string, string>> = {}): ParsedArgv {
   const named = new Map<string, string | true>()
   const positional: string[] = []
+  // given twice (`--id 1 --id 2`), the values join into a comma list, which a list option reads as both
+  const put = (name: string, value: string | true) => {
+    const before = named.get(name)
+    named.set(name, typeof before === 'string' && before !== '' && typeof value === 'string' && value !== '' ? `${before},${value}` : value)
+  }
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index] ?? ''
     if (token === '--') {
@@ -92,13 +97,13 @@ export function parseArgv(argv: readonly string[], shorts: Readonly<Record<strin
     if (long?.groups) {
       const name = long.groups.name ?? ''
       if (long.groups.value !== undefined) {
-        named.set(normaliseName(name), long.groups.value)
+        put(normaliseName(name), long.groups.value)
       } else if (name.startsWith('no-')) {
         named.set(normaliseName(name.slice(3)), 'false')
       } else {
         const next = argv[index + 1]
         if (next !== undefined && !next.startsWith('-') && !/^[A-Za-z][\w-]*=/u.test(next)) {
-          named.set(normaliseName(name), next)
+          put(normaliseName(name), next)
           index += 1
         } else {
           named.set(normaliseName(name), true)
@@ -115,7 +120,7 @@ export function parseArgv(argv: readonly string[], shorts: Readonly<Record<strin
     }
     const assignment = /^(?<name>[A-Za-z][\w-]*)=(?<value>.*)$/su.exec(token)
     if (assignment?.groups) {
-      named.set(normaliseName(assignment.groups.name ?? ''), assignment.groups.value ?? '')
+      put(normaliseName(assignment.groups.name ?? ''), assignment.groups.value ?? '')
       continue
     }
     positional.push(token)

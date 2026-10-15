@@ -83,3 +83,12 @@ describe('resolveValues', () => {
     await resolveValues(specs, parseArgv(['--stage=dev', '--yes', '-h']), { terminal, env: {} })
   })
 })
+
+describe('repeated options', () => {
+  it('given twice, the values join into a comma list', async () => {
+    const { terminal } = fakeTerminal({ interactive: false })
+    const specs = { id: { type: 'list', description: 'Ids' } } as const satisfies OptionSpecs
+
+    assert.deepEqual(await resolveValues(specs, parseArgv(['--id', '1', '--id=2', 'ID=3']), { terminal, env: {} }), { id: ['1', '2', '3'] })
+  })
+})
