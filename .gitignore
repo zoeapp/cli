@@ -1,0 +1,44 @@
+# dependencies and build output
+node_modules/
+dist/
+.test-build/
+coverage/
+*.tgz
+
+# logs and runtime files
+*.log
+npm-debug.log*
+.npm/
+.eslintcache
+*.tsbuildinfo
+
+# secrets — never committed (a token for the registry lives in your user ~/.npmrc, not here)
+.env
+.env.*
+
+# IDEs and editors: WebStorm / IntelliJ, VS Code, Fleet, Zed, Sublime, Vim, Emacs, Eclipse, NetBeans
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.fleet/
+.zed/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+\#*\#
+.\#*
+.project
+.classpath
+.settings/
+nbproject/
+.history/
+
+# operating systems
+.DS_Store
+._*
+Thumbs.db
+desktop.ini

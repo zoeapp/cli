@@ -1,0 +1,35 @@
+{
+  "name": "@zoeapp/cli",
+  "version": "0.1.0",
+  "description": "A small, dependency-free toolkit for friendly command-line tools: typed arguments, interactive pickers, environment guards and consistent output.",
+  "license": "UNLICENSED",
+  "author": "Zoe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zoeapp/cli.git"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "rm -rf .test-build && tsc -p tsconfig.json && node --test .test-build/test/*.test.js",
+    "example": "npm run build && node examples/deploy.js",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.7",
+    "typescript": "^6.0.3"
+  }
+}

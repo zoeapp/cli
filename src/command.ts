@@ -1,0 +1,192 @@
+import { BUILT_IN, describeChoices, parseArgv, resolveValues, spelling } from './args'
+import { CancelledError, CliError } from './errors'
+import { confirmDanger, select } from './prompts'
+import { paint, processTerminal } from './terminal'
+import { createUi } from './ui'
+
+import type { OptionSpec, OptionSpecs, Values } from './args'
+import type { Terminal } from './terminal'
+import type { Ui } from './ui'
+
+
+/** What a dangerous action needs before it runs: a message, and optionally a word the person must type. */
+export interface Guard {
+  message: string
+  typeToConfirm?: string
+}
+
+export interface CommandContext<O extends OptionSpecs> {
+  args: Values<O>
+  /** the arguments that are not options */
+  positional: string[]
+  ui: Ui
+  terminal: Terminal
+}
+
+export interface CommandSpec<O extends OptionSpecs = OptionSpecs> {
+  name: string
+  description: string
+  /** groups the command in a program's help and menu */
+  group?: string
+  options?: O
+  /** shown in --help */
+  examples?: readonly string[]
+  /**
+   * Decides, from the resolved values, whether this run is dangerous (e.g. it targets production). A guard is asked
+   * before `run`; `--yes` skips it, and without a terminal it must be given.
+   */
+  guard?: (args: Values<O>) => Guard | undefined
+  run(context: CommandContext<O>): Promise<number | void> | number | void
+}
+
+/** Declares a command; the options' types flow into `run`'s `args`. */
+export function defineCommand<O extends OptionSpecs>(spec: CommandSpec<O>): CommandSpec<O> {
+  return spec
+}
+
+export interface ProgramSpec {
+  /** how it is invoked, for help: `make zoe`, `npx tool` */
+  name: string
+  description?: string
+  commands: ReadonlyArray<CommandSpec<any>>
+}
+
+export interface RunOptions {
+  terminal?: Terminal
+  env?: NodeJS.ProcessEnv
+  /** prefix for usage lines (`make zoe`, `node tool.js`); defaults to the command name */
+  invocation?: string
+}
+
+/** --help for one command: usage, options with their choices / defaults / env, examples. */
+export function formatCommandHelp(spec: CommandSpec<any>, terminal: Pick<Terminal, 'color'>, invocation = spec.name): string {
+  const options = Object.entries((spec.options ?? {}) as OptionSpecs)
+  const lines = [paint(terminal, 'bold', spec.description), '', `${paint(terminal, 'bold', 'Usage:')} ${invocation} [options]`]
+  if (options.length > 0) {
+    lines.push('', paint(terminal, 'bold', 'Options:'))
+    for (const [key, option] of options) {
+      const facts = [
+        describeChoices(option),
+        option.required ? 'required' : '',
+        option.default !== undefined ? `default ${Array.isArray(option.default) ? option.default.join(',') : String(option.default)}` : '',
+        option.env ? `env ${option.env}` : '',
+        option.ask ? 'asked when missing' : '',
+      ].filter(Boolean)
+      lines.push(`  ${paint(terminal, 'cyan', spelling(key))}`, `      ${option.description}${facts.length ? paint(terminal, 'dim', ` (${facts.join(' · ')})`) : ''}`)
+    }
+  }
+  lines.push(`  ${paint(terminal, 'cyan', '--yes / -y')}`, '      skip confirmations (for scripts and CI)', `  ${paint(terminal, 'cyan', '--help / -h')}`, '      this help')
+  if (spec.examples?.length) {
+    lines.push('', paint(terminal, 'bold', 'Examples:'), ...spec.examples.map(example => `  ${example}`))
+  }
+  return `${lines.join('\n')}\n`
+}
+
+/** The help of a program: its commands by group. */
+export function formatProgramHelp(program: ProgramSpec, terminal: Pick<Terminal, 'color'>): string {
+  const groups = new Map<string, Array<CommandSpec<any>>>()
+  for (const command of program.commands) {
+    const group = command.group ?? 'Commands'
+    groups.set(group, [...(groups.get(group) ?? []), command])
+  }
+  const width = Math.max(...program.commands.map(command => command.name.length))
+  const lines = program.description ? [paint(terminal, 'bold', program.description), ''] : []
+  lines.push(`${paint(terminal, 'bold', 'Usage:')} ${program.name} <command> [options]   (no command: pick one)`)
+  for (const [group, commands] of groups) {
+    lines.push('', paint(terminal, 'bold', group))
+    commands.forEach(command => lines.push(`  ${paint(terminal, 'cyan', command.name.padEnd(width))}  ${command.description}`))
+  }
+  lines.push('', `${program.name} <command> --help shows a command's options.`)
+  return `${lines.join('\n')}\n`
+}
+
+/** Prints a failure the way a person can act on it, and answers the exit code. */
+function report(err: unknown, ui: Ui): number {
+  if (err instanceof CancelledError) {
+    ui.warn(err.message)
+    return err.exitCode
+  }
+  if (err instanceof CliError) {
+    ui.error(err.message)
+    return err.exitCode
+  }
+  ui.error(err instanceof Error ? (err.stack ?? err.message) : String(err))
+  return 1
+}
+
+/**
+ * Runs one command: --help, then the options (from the command line, the environment, a question or the default),
+ * then its guard, then `run`. Answers the exit code; never throws.
+ */
+export async function runCommand<O extends OptionSpecs>(spec: CommandSpec<O>, argv: readonly string[] = process.argv.slice(2), options: RunOptions = {}): Promise<number> {
+  const terminal = options.terminal ?? processTerminal(options.env)
+  const ui = createUi(terminal)
+  try {
+    const shorts = Object.fromEntries(Object.entries((spec.options ?? {}) as Record<string, OptionSpec>).filter(([, option]) => option.short).map(([key, option]) => [option.short as string, key]))
+    const parsed = parseArgv(argv, { h: 'help', y: 'yes', ...shorts })
+    if (parsed.named.has('help')) {
+      terminal.output.write(formatCommandHelp(spec, terminal, options.invocation ?? spec.name))
+      return 0
+    }
+    const args = await resolveValues((spec.options ?? {}) as O, parsed, { env: options.env, terminal })
+    const guard = spec.guard?.(args)
+    if (guard) {
+      const yes = parsed.named.get('yes')
+      if (yes === true || yes === 'true') {
+        ui.warn(`${guard.message} (confirmed with --yes)`)
+      } else if (!terminal.interactive) {
+        throw new CliError(`${guard.message} — this needs a confirmation: run it in a terminal, or pass --yes`)
+      } else {
+        await confirmDanger(guard.message, { terminal, typeToConfirm: guard.typeToConfirm })
+      }
+    }
+    const code = await spec.run({ args, positional: parsed.positional, ui, terminal })
+    return typeof code === 'number' ? code : 0
+  } catch (err) {
+    return report(err, ui)
+  }
+}
+
+/**
+ * Runs a program of commands: the first positional names the command; none → a menu to pick from (or the program's
+ * help without a terminal); --help alone → the program's help.
+ */
+export async function runProgram(program: ProgramSpec, argv: readonly string[] = process.argv.slice(2), options: RunOptions = {}): Promise<number> {
+  const terminal = options.terminal ?? processTerminal(options.env)
+  const ui = createUi(terminal)
+  const first = argv.findIndex(token => !token.startsWith('-') && !/^[A-Za-z][\w-]*=/u.test(token))
+  const name = first === -1 ? undefined : argv[first]
+  const rest = first === -1 ? [...argv] : [...argv.slice(0, first), ...argv.slice(first + 1)]
+  try {
+    if (name === undefined) {
+      if (rest.some(token => token === '--help' || token === '-h') || !terminal.interactive) {
+        terminal.output.write(formatProgramHelp(program, terminal))
+        return 0
+      }
+      const width = Math.max(...program.commands.map(command => command.name.length))
+      const picked = await select('Which command?', program.commands.map(command => ({
+        value: command.name,
+        label: command.name.padEnd(width),
+        hint: `${command.group ? `${command.group} · ` : ''}${command.description}`,
+      })), { terminal })
+      return await runCommand(program.commands.find(command => command.name === picked) as CommandSpec<any>, rest, { ...options, terminal, invocation: `${program.name} ${picked}` })
+    }
+    const command = program.commands.find(candidate => candidate.name === name)
+    if (!command) {
+      throw new CliError(`Unknown command "${name}" — ${program.name} --help lists them`)
+    }
+    return await runCommand(command, rest, { ...options, terminal, invocation: `${program.name} ${command.name}` })
+  } catch (err) {
+    return report(err, ui)
+  }
+}
+
+/** For a script's last line: runs it and sets the process exit code. `BUILT_IN` flags work everywhere. */
+export function main(target: CommandSpec<any> | ProgramSpec, options: RunOptions = {}): void {
+  const run = 'commands' in target ? runProgram(target, process.argv.slice(2), options) : runCommand(target, process.argv.slice(2), options)
+  void run.then(code => {
+    process.exitCode = code
+  })
+}
+
+export { BUILT_IN }

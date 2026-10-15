@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  package:
+    name: Package contents
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # the library promises zero runtime dependencies: anything in "dependencies" fails the build
+      - name: No runtime dependencies
+        run: node -e "const d = require('./package.json').dependencies || {}; if (Object.keys(d).length) { console.error('Runtime dependencies are not allowed:', d); process.exit(1) }"
+      # only dist/, README and CHANGELOG are published — never sources, tests or editor files
+      - name: Published files
+        run: |
+          npm pack --dry-run --json > pack.json
+          node -e "const files = require('./pack.json')[0].files.map(f => f.path); const bad = files.filter(p => !/^(dist\/|README\.md$|CHANGELOG\.md$|package\.json$)/.test(p)); console.log(files.join('\n')); if (bad.length) { console.error('Unexpected files in the package:', bad); process.exit(1) }"
+
+  audit:
+    name: Security audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # every dependency (dev tools included): high and critical fail the build
+      - run: npm audit --audit-level=high
+      # the packages are the ones the registry signed (no tampered tarball)
+      - run: npm audit signatures

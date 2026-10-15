@@ -1,0 +1,21 @@
+/**
+ * @zoeapp/cli — a small, dependency-free toolkit for friendly command-line tools.
+ *
+ *   defineCommand / runCommand / runProgram / main   commands with typed options, --help, guards and exit codes
+ *   select / multiselect / confirm / text / confirmDanger   interactive prompts (arrow keys, space, enter)
+ *   environmentOption / environmentGuard   "which environment" + the confirmation before a protected one
+ *   createUi   ✓ / ✗ / ⚠ messages, tables, timed tasks, data on stdout
+ */
+export { BUILT_IN, convert, describeChoices, normaliseName, parseArgv, resolveValues, spelling } from './args'
+export type { BooleanOption, ListOption, NumberOption, OptionSpec, OptionSpecs, ParsedArgv, StringOption, Values } from './args'
+export { defineCommand, formatCommandHelp, formatProgramHelp, main, runCommand, runProgram } from './command'
+export type { CommandContext, CommandSpec, Guard, ProgramSpec, RunOptions } from './command'
+export { environmentGuard, environmentOption } from './environment'
+export type { EnvironmentConfig } from './environment'
+export { CancelledError, CliError } from './errors'
+export { confirm, confirmDanger, multiselect, select, text } from './prompts'
+export type { Choice, PromptOptions } from './prompts'
+export { paint, processTerminal } from './terminal'
+export type { Style, Terminal } from './terminal'
+export { createUi } from './ui'
+export type { Ui } from './ui'
