@@ -13,7 +13,7 @@ const restart = defineCommand({
   description: 'Restart processes',
   group: 'Deploy',
   options: {
-    stage: environmentOption({ environments: ['dev', 'prod'] as const, aliases: { development: 'dev', production: 'prod' }, protected: ['prod'] }),
+    stage: environmentOption({ environments: ['dev', 'prod'] as const, aliases: { development: 'dev', production: 'prod' } }),
     process: { type: 'list', description: 'Processes', choices: ['api', 'worker', 'scheduler'] as const, all: true, required: true, ask: true },
   },
   examples: ['tool restart --stage dev --process api,worker'],

@@ -195,6 +195,44 @@ await ui.task('migrate', () => migrate())   // ⠹ migrate (0.8 s)  →  ✓ mig
 Messages go to **stderr**, data to **stdout**. Colours (and spinners and redrawn cards) are off when stderr isn't a
 terminal, or when `NO_COLOR` is set: everything then prints as plain text.
 
+## Reference
+
+Everything else that's exported, for when the high-level pieces aren't enough.
+
+**Prompt options**
+
+| Prompt          | Options                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| `select`        | `initial` (the value highlighted first), `maxItems` (rows before it scrolls, default 8)  |
+| `multiselect`   | `initial` (values ticked first), `min` (default 1), `maxItems`                           |
+| `confirm`       | `default` (false), `yes` / `no` (the two labels)                                          |
+| `text`          | `default` (taken on an empty enter), `placeholder`, `validate`, `mask`                    |
+| `password`      | `placeholder`, `validate`                                                                 |
+| `confirmDanger` | `typeToConfirm` (the word to type instead of a Yes / No)                                  |
+| all             | `terminal` (where to ask; default `processTerminal()`)                                    |
+
+**Environments.** `environmentOption({ environments, aliases?, description? })` builds the required, asked-when-missing
+option; which environments need a confirmation is decided by the guard:
+`environmentGuard(environment, ['prod'], 'restart the API', { typeToConfirm: true })`.
+
+**Terminal and output**
+
+- `processTerminal(env?)`: the process's own terminal (stdin, stderr for messages, stdout for data), with
+  `interactive` and `color` worked out from TTYs, `CI`, `NO_COLOR` and `TERM`.
+- `createUi(terminal?)`: the `ui` a command's `run` receives, for use outside a command.
+- `columnsOf(terminal)`: its width (80 when unknown).
+
+**Arguments, for custom parsing**
+
+- `parseArgv(argv, shorts?)`: `{ named, positional }` from `--name value`, `--name=value`, `-y`, `NAME=value`.
+- `resolveValues(specs, parsed, { terminal, env? })`: the typed values, asking or failing as `runCommand` does.
+- `convert(key, spec, raw)`: one raw value to its type, or a `CliError`.
+- `normaliseName`, `spelling`, `describeChoices`: how names are matched and shown.
+- `BUILT_IN`: the flags every command accepts (`help`, `h`, `yes`, `y`).
+
+**Help text.** `formatCommandHelp(command, terminal, invocation?)` and `formatProgramHelp(program, terminal)` return
+what `--help` prints.
+
 ## Testing your commands
 
 Every function takes a `terminal`, so tests can feed keys and read what was printed:

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `environmentOption` no longer takes `protected`: it did nothing. Which environments are confirmed is decided by
+  `environmentGuard`.
+- README: a reference section for every export and every prompt option.
+
 ## 0.3.0
 
 A friendlier look, still plain text with no dependencies:
