@@ -4,12 +4,13 @@ A small toolkit for friendly command-line tools in Node.js. **No runtime depende
 
 - **Typed options, declared once.** Parsing, validation with clear errors, and a generated `--help`. They take
   `--stage prod`, `--stage=prod` and make-style `STAGE=prod`, comma lists, `all`, aliases and environment variables.
-- **Missing answers are asked, never guessed.** Arrow-key pickers (one choice or check boxes), yes / no and text.
-  Without a terminal (CI) a missing answer is an error that says how to pass it.
-- **Guards for dangerous runs.** Production (or anything you mark as protected) is confirmed first: a yes / no, or
-  typing its name. `--yes` confirms in scripts.
-- **Consistent output.** `✓ ✗ ⚠` messages, tables and timed tasks go to stderr; data goes to stdout, so pipes stay
-  clean.
+- **Missing answers are asked, never guessed.** Prompts drawn as cards in colour: a picker you can filter by typing,
+  check boxes, a Yes / No toggle, text and passwords. An answered card collapses to one line. Without a terminal (CI)
+  a missing answer is an error that says how to pass it.
+- **Guards for dangerous runs.** Production (or anything you mark as protected) is confirmed first, in a red danger
+  box: a Yes / No (default No), or typing its name. `--yes` confirms in scripts.
+- **Consistent output.** `✓ ✗ ▲ ℹ` messages, spinners for tasks, bordered tables, boxes and badges go to stderr; data
+  goes to stdout, so pipes stay clean. Without a terminal (or with `NO_COLOR`) it is all plain text.
 - **Programs of commands.** `tool <command>` dispatches to the command; with no command and a terminal, you pick one
   from a menu.
 
@@ -23,7 +24,7 @@ $ tool restart
 │    ◻ scheduler
 └   ↑↓  move   space  select   a  all   enter  confirm
 
-╭─  DANGER  ──────────────────────────╮
+╭─  DANGER  ────────────────────────────╮
 │ About to restart api, worker in PROD. │
 ╰───────────────────────────────────────╯
 ◇  Are you sure?
@@ -188,6 +189,9 @@ ui.data({ id: 1 })       // JSON on stdout
 await ui.task('migrate', () => migrate())   // ⠹ migrate (0.8 s)  →  ✓ migrate (1.4 s) / ✗ migrate (0.2 s)
 ```
 
+`ui.badge` answers a string to put inside any message. The building blocks are exported too: `badge`, `keyCap`,
+`drawBox`, `paint` (ANSI styles, a no-op without colours), `stripAnsi`, `visibleWidth`, `TONE` and `SYMBOL`.
+
 Messages go to **stderr**, data to **stdout**. Colours (and spinners and redrawn cards) are off when stderr isn't a
 terminal, or when `NO_COLOR` is set: everything then prints as plain text.
 
@@ -208,6 +212,9 @@ setTimeout(() => input.write('\u001B[B'), 5)   // ↓
 setTimeout(() => input.write('\r'), 10)        // enter
 const code = await runCommand(restart, ['SERVICES=api'], { terminal, env: {} })
 ```
+
+With `color: false` a prompt card prints only its first and its last frame (no in-place redraws), so `printed` is
+plain, readable text to assert on, e.g. `◇  Services to restart\n│  api`.
 
 ## Developing
 
