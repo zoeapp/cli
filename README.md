@@ -208,7 +208,7 @@ npm run build     # dist/
 npm run example
 ```
 
-**CI** (`.github/workflows/ci.yml`), on every push to `main` and every pull request:
+**CI** (`.github/workflows/ci.yml`), on every push to `master` and every pull request:
 - tests and the build on Node 18, 20 and 22;
 - a check that the package has no runtime dependencies and publishes only `dist/`, README and CHANGELOG;
 - `npm audit --audit-level=high` and `npm audit signatures`.
@@ -218,7 +218,7 @@ Dependabot keeps npm and the GitHub Actions up to date.
 ## Releasing
 
 1. Update `CHANGELOG.md` (a `## X.Y.Z` section) and the version: `npm version X.Y.Z --no-git-tag-version`.
-2. Merge to `main`, then tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+2. Merge to `master`, then tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. The **Publish** workflow checks the tag matches `package.json`, runs the audit, the type-check, the tests and the
    build, publishes to GitHub Packages and creates a GitHub release from the CHANGELOG section.
 
