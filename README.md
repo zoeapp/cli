@@ -48,7 +48,7 @@ The package lives in GitHub Packages, private to the `zoeapp` organisation.
    - **In Docker builds:** pass the token as a build secret, never as a build argument.
 3. `npm install @zoeapp/cli`
 
-Node.js 18 or newer. It ships CommonJS with type declarations, so it works from TypeScript, `require` and `import`.
+Node.js 22 or newer (the version zoe-api runs on). It ships CommonJS with type declarations, so it works from TypeScript, `require` and `import`.
 
 ## Quick start
 
@@ -209,7 +209,7 @@ npm run example
 ```
 
 **CI** (`.github/workflows/ci.yml`), on every push to `master` and every pull request:
-- tests and the build on Node 18, 20 and 22;
+- tests and the build on Node 22 (the minimum) and 24 (the current LTS);
 - a check that the package has no runtime dependencies and publishes only `dist/`, README and CHANGELOG;
 - `npm audit --audit-level=high` and `npm audit signatures`.
 
