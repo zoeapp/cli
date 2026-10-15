@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { stripAnsi, visibleWidth } from '../src/terminal'
+import { createUi } from '../src/ui'
+import { fakeTerminal } from './helpers'
+
+
+describe('ui', () => {
+  it('a bordered table: headers, numbers aligned right', () => {
+    const fake = fakeTerminal()
+    createUi(fake.terminal).table([{ service: 'api', running: 2 }, { service: 'scheduler', running: 10 }])
+
+    assert.equal(fake.output(), [
+      '╭───────────┬─────────╮',
+      '│ service   │ running │',
+      '├───────────┼─────────┤',
+      '│ api       │       2 │',
+      '│ scheduler │      10 │',
+      '╰───────────┴─────────╯',
+      '',
+    ].join('\n'))
+  })
+
+  it('a box, a badge, key / value lines, intro and outro', () => {
+    const fake = fakeTerminal()
+    const ui = createUi(fake.terminal)
+    ui.intro('tool', 'Operator tools')
+    ui.box(['two', 'lines'], { title: 'Plan', tone: 'info' })
+    ui.keyValue({ stage: 'prod', processes: 'api' })
+    ui.success(`${ui.badge('PROD', 'danger')} restarted`)
+    ui.outro('done')
+
+    assert.equal(fake.output(), [
+      '┌  [tool]  Operator tools',
+      '│',
+      '╭─ Plan ─╮',
+      '│ two    │',
+      '│ lines  │',
+      '╰────────╯',
+      '  stage      prod',
+      '  processes  api',
+      '✓ [PROD] restarted',
+      '│',
+      '└  done',
+      '',
+    ].join('\n'))
+  })
+
+  it('a task: ✓ with its time, or ✗ and the error goes on', async () => {
+    const fake = fakeTerminal()
+    const ui = createUi(fake.terminal)
+
+    assert.equal(await ui.task('build', () => 42), 42)
+    await assert.rejects(ui.task('deploy', () => Promise.reject(new Error('down'))), /down/u)
+    assert.match(fake.output(), /… build\n✓ build \(\d+ ms\)\n… deploy\n✗ deploy \(\d+ ms\)\n/u)
+  })
+
+  it('with colours: a spinner redraws in place, and ANSI codes take no width', async () => {
+    const fake = fakeTerminal()
+    const ui = createUi({ ...fake.terminal, color: true })
+    await ui.task('build', () => new Promise(resolve => setTimeout(resolve, 200)))
+
+    assert.match(stripAnsi(fake.output()), /\r⠋ build \(0 ms\)\r⠙ build/u)
+    assert.match(stripAnsi(fake.output()), /✓ build \(\d+ ms\)\n$/u)
+    assert.equal(visibleWidth(ui.badge('PROD', 'danger')), 6)
+  })
+
+  it('data goes to stdout, messages never do', () => {
+    const fake = fakeTerminal()
+    const ui = createUi(fake.terminal)
+    ui.info('hello')
+    ui.data({ id: 1 })
+
+    assert.equal(fake.data(), '{\n  "id": 1\n}\n')
+    assert.doesNotMatch(fake.data(), /hello/u)
+  })
+})

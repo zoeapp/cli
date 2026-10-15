@@ -73,7 +73,7 @@ describe('resolveValues', () => {
     fake.type(KEY.down, KEY.enter)
 
     assert.deepEqual(await resolveValues(specs, parseArgv([]), { terminal: fake.terminal, env: {} }), { stage: 'prod', batch: 100, dry: false })
-    assert.match(fake.output(), /✔ Environment · prod/u)
+    assert.match(fake.output(), /◇ {2}Environment\n│ {2}prod/u)
   })
 
   it('an unknown argument is refused, built-in flags are not', async () => {

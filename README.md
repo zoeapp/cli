@@ -15,19 +15,21 @@ A small toolkit for friendly command-line tools in Node.js. **No runtime depende
 
 ```text
 $ tool restart
-? Environment  (↑/↓ move · enter choose)
-❯ ● dev
-  ○ prod
-✔ Environment · prod
-? Services to restart  (↑/↓ move · space tick · a all · enter confirm)
-❯ ◉ api
-  ◉ worker
-  ◯ scheduler
-✔ Services to restart · api, worker
-⚠  About to restart api, worker in PROD.
-? Are you sure? [y/N] y
+◇  Environment
+│  prod
+◆  Services to restart  2 of 3 selected
+│  › ◼ api
+│    ◼ worker
+│    ◻ scheduler
+└   ↑↓  move   space  select   a  all   enter  confirm
+
+╭─  DANGER  ──────────────────────────╮
+│ About to restart api, worker in PROD. │
+╰───────────────────────────────────────╯
+◇  Are you sure?
+│  Yes, go ahead
 ✓ restart api in prod (1.2 s)
-✓ restart worker in prod (0.9 s)
+⠹ restart worker in prod (0.4 s)
 ```
 
 ## Install
@@ -150,16 +152,18 @@ import { confirm, confirmDanger, multiselect, select, text } from '@zoeapp/cli'
 const stage = await select('Environment', ['dev', 'prod'])
 const services = await multiselect('Services', [{ value: 'api', hint: 'the HTTP API' }, 'worker'], { min: 1 })
 const go = await confirm('Continue?', { default: true })
-const name = await text('Release name', { validate: value => (value.length < 3 ? 'At least 3 letters' : undefined) })
+const name = await text('Release name', { placeholder: 'v1.2.3', validate: value => (value.length < 3 ? 'At least 3 letters' : undefined) })
+const token = await password('API token')
 await confirmDanger('About to drop the cache in PROD.', { typeToConfirm: 'prod' })
 ```
 
 | Prompt         | Keys                                                                  |
 | -------------- | --------------------------------------------------------------------- |
-| `select`       | ↑ / ↓ (or k / j) move, enter chooses                                  |
+| `select`       | ↑ / ↓ move, typing filters, backspace edits the filter, enter chooses |
 | `multiselect`  | ↑ / ↓ move, space ticks, `a` ticks or clears all, enter confirms      |
-| `confirm`      | `y` / `yes` / `n` / `no`; enter takes the default                     |
-| `text`         | a line; enter takes the default; `validate` asks again                |
+| `confirm`      | ← / → switch, `y` / `n` choose, enter confirms (starts on the default)|
+| `text`         | type, backspace, enter (the default when empty); `validate` errors inline |
+| `password`     | like `text`, shown as •                                               |
 | all            | Ctrl-C cancels (`CancelledError`, exit 130)                           |
 
 Without a terminal (no TTY, or the `CI` variable set), every prompt throws a `CliError` instead of waiting forever.
@@ -167,18 +171,25 @@ Without a terminal (no TTY, or the `CI` variable set), every prompt throws a `Cl
 ## Output
 
 ```ts
+ui.intro('tool', 'Operator tools')   // ┌  tool  Operator tools
 ui.success('deployed')   // ✓ deployed
-ui.warn('slow')          // ⚠  slow
+ui.warn('slow')          // ▲ slow
 ui.error('failed')       // ✗ failed
 ui.info('note')          // ℹ note
 ui.detail('more')        //   more (dimmed)
 ui.heading('Status')
-ui.table(rows, ['service', 'running'])
+ui.table(rows, ['service', 'running'])   // bordered, numbers right-aligned
+ui.box(['3 rows will change'], { title: 'Plan', tone: 'warning' })
+ui.keyValue({ stage: 'prod', services: 'api' })
+ui.success(`${ui.badge('PROD', 'danger')} restarted`)
+ui.divider('Logs')
+ui.outro('All done')
 ui.data({ id: 1 })       // JSON on stdout
-await ui.task('migrate', () => migrate())   // … migrate  →  ✓ migrate (1.4 s) / ✗ migrate (0.2 s)
+await ui.task('migrate', () => migrate())   // ⠹ migrate (0.8 s)  →  ✓ migrate (1.4 s) / ✗ migrate (0.2 s)
 ```
 
-Messages go to **stderr**, data to **stdout**. Colours are off when stderr isn't a terminal, or when `NO_COLOR` is set.
+Messages go to **stderr**, data to **stdout**. Colours (and spinners and redrawn cards) are off when stderr isn't a
+terminal, or when `NO_COLOR` is set: everything then prints as plain text.
 
 ## Testing your commands
 
