@@ -1,6 +1,6 @@
 {
   "name": "@zoeapp/cli",
-  "version": "0.2.0",
+  "version": "0.5.0",
   "description": "A small, dependency-free toolkit for friendly command-line tools: typed arguments, interactive pickers, environment guards and consistent output.",
   "license": "UNLICENSED",
   "author": "Valeh Asadli",

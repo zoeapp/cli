@@ -8,6 +8,8 @@ export const KEY = {
   down: '\u001B[B',
   enter: '\r',
   space: ' ',
+  right: '\u001B[C',
+  backspace: '\u007F',
   ctrlC: '\u0003',
 } as const
 

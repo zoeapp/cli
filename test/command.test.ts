@@ -13,7 +13,7 @@ const restart = defineCommand({
   description: 'Restart processes',
   group: 'Deploy',
   options: {
-    stage: environmentOption({ environments: ['dev', 'prod'] as const, aliases: { development: 'dev', production: 'prod' }, protected: ['prod'] }),
+    stage: environmentOption({ environments: ['dev', 'prod'] as const, aliases: { development: 'dev', production: 'prod' } }),
     process: { type: 'list', description: 'Processes', choices: ['api', 'worker', 'scheduler'] as const, all: true, required: true, ask: true },
   },
   examples: ['tool restart --stage dev --process api,worker'],
@@ -48,7 +48,8 @@ describe('runCommand', () => {
     no.type('no\n')
     assert.equal(await runCommand(restart, ['--stage=production', '--process=api'], { terminal: no.terminal, env: {} }), 130)
     assert.equal(restarted.length, before)
-    assert.match(no.output(), /⚠ {2}About to restart api in PROD\./u)
+    assert.match(no.output(), /╭─ \[DANGER\] ─+╮\n│ About to restart api in PROD\. │/u)
+    assert.match(no.output(), /▲ Not confirmed — nothing was done\./u)
 
     const yes = fakeTerminal()
     yes.type('y\n')
@@ -80,9 +81,9 @@ describe('runCommand', () => {
 
     assert.equal(await runCommand(restart, ['--help'], { terminal: fake.terminal, env: {}, invocation: 'tool restart' }), 0)
     const help = fake.output()
-    assert.match(help, /Usage: tool restart \[options\]/u)
-    assert.match(help, /--process \/ PROCESS=\n {6}Processes \(a comma list of api, worker, scheduler or all · required · asked when missing\)/u)
-    assert.match(help, /tool restart --stage dev --process api,worker/u)
+    assert.match(help, /\[tool restart\] {2}Restart processes\n\nUSAGE\n {2}tool restart \[options\]\n/u)
+    assert.match(help, /--process \/ PROCESS= {3}Processes\n {25}a comma list of api, worker, scheduler or all · required · asked when missing/u)
+    assert.match(help, /EXAMPLES\n {2}\$ tool restart --stage dev --process api,worker/u)
   })
 
   it('a thrown CliError keeps its exit code; a bug prints its stack and exits 1', async () => {
@@ -113,10 +114,11 @@ describe('runProgram', () => {
     fake.type(KEY.down, KEY.enter)
     assert.equal(await runProgram(program, [], { terminal: fake.terminal, env: {} }), 0)
     assert.equal(fake.data(), 'ok\n')
+    assert.match(fake.output(), /┌ {2}\[tool\] {2}Operator tools/u)
 
     const help = fakeTerminal({ interactive: false })
     assert.equal(await runProgram(program, [], { terminal: help.terminal, env: {} }), 0)
-    assert.match(help.output(), /Deploy\n {2}restart {2}Restart processes\n {2}status {3}Show status/u)
+    assert.match(help.output(), /DEPLOY\n {2}restart {3}Restart processes\n {2}status {4}Show status/u)
   })
 
   it('an unknown command is an error', async () => {
