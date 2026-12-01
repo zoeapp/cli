@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+No change to the API or to how it behaves: the published JavaScript is the same as 0.5.0.
+
+- Built with TypeScript 7. The type definitions differ only in quote style, and are still accepted by
+  TypeScript 5.9 and 6.0.
+- The Node types stay on Node 22, the minimum supported version.
+- The repository now takes contributions by pull request only, with a code-owner review and CI; see
+  `CONTRIBUTING.md` and `SECURITY.md`.
+
 ## 0.5.0
 
 - A `duration` option type: `500ms`, `10s`, `1m`, `1h` (a bare number is seconds), answered in milliseconds; `min`
