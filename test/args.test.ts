@@ -73,7 +73,7 @@ describe('resolveValues', () => {
     fake.type(KEY.down, KEY.enter)
 
     assert.deepEqual(await resolveValues(specs, parseArgv([]), { terminal: fake.terminal, env: {} }), { stage: 'prod', batch: 100, dry: false })
-    assert.match(fake.output(), /✔ Environment · prod/u)
+    assert.match(fake.output(), /◇ {2}Environment\n│ {2}prod/u)
   })
 
   it('an unknown argument is refused, built-in flags are not', async () => {
@@ -81,5 +81,33 @@ describe('resolveValues', () => {
 
     await assert.rejects(resolveValues(specs, parseArgv(['--stage=dev', '--stagee=x']), { terminal, env: {} }), /Unknown argument: stagee/u)
     await resolveValues(specs, parseArgv(['--stage=dev', '--yes', '-h']), { terminal, env: {} })
+  })
+})
+
+describe('repeated options', () => {
+  it('given twice, the values join into a comma list', async () => {
+    const { terminal } = fakeTerminal({ interactive: false })
+    const specs = { id: { type: 'list', description: 'Ids' } } as const satisfies OptionSpecs
+
+    assert.deepEqual(await resolveValues(specs, parseArgv(['--id', '1', '--id=2', 'ID=3']), { terminal, env: {} }), { id: ['1', '2', '3'] })
+  })
+})
+
+describe('durations', () => {
+  const reload = { type: 'duration', description: 'Reload every', default: '1s', min: '500ms' } as const
+
+  it('500ms, 10s, 1m, 1h and bare seconds, in milliseconds; the default is a duration too', async () => {
+    assert.equal(convert('reload', reload, '500ms'), 500)
+    assert.equal(convert('reload', reload, '10s'), 10_000)
+    assert.equal(convert('reload', reload, '1.5m'), 90_000)
+    assert.equal(convert('reload', reload, '1h'), 3_600_000)
+    assert.equal(convert('reload', reload, '5'), 5000)
+    const { terminal } = fakeTerminal({ interactive: false })
+    assert.deepEqual(await resolveValues({ reload }, parseArgv([]), { terminal, env: {} }), { reload: 1000 })
+  })
+
+  it('not a duration, or shorter than min, is an error', () => {
+    assert.throws(() => convert('reload', reload, 'soon'), /"soon" is not a duration — e\.g\. 500ms, 10s, 1m, 1h/u)
+    assert.throws(() => convert('reload', reload, '100ms'), /100ms is shorter than 500ms/u)
   })
 })

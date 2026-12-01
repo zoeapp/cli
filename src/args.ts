@@ -48,7 +48,15 @@ export interface ListOption extends BaseOption {
   default?: readonly string[]
 }
 
-export type OptionSpec = StringOption | NumberOption | BooleanOption | ListOption
+export interface DurationOption extends BaseOption {
+  /** a length of time: `500ms`, `10s`, `1m`, `1h` (a bare number is seconds); the value is milliseconds */
+  type: 'duration'
+  default?: string
+  /** the shortest accepted, e.g. `1s` */
+  min?: string
+}
+
+export type OptionSpec = StringOption | NumberOption | BooleanOption | ListOption | DurationOption
 
 export type OptionSpecs = Readonly<Record<string, OptionSpec>>
 
@@ -57,6 +65,7 @@ type Choices<S> = S extends { choices: ReadonlyArray<infer C> } ? C : string
 type ValueOf<S> =
   S extends { type: 'string' } ? Choices<S>
     : S extends { type: 'number' } ? number
+      : S extends { type: 'duration' } ? number
       : S extends { type: 'boolean' } ? boolean
         : Array<Choices<S>>
 
@@ -82,6 +91,11 @@ export function normaliseName(name: string): string {
 export function parseArgv(argv: readonly string[], shorts: Readonly<Record<string, string>> = {}): ParsedArgv {
   const named = new Map<string, string | true>()
   const positional: string[] = []
+  // given twice (`--id 1 --id 2`), the values join into a comma list, which a list option reads as both
+  const put = (name: string, value: string | true) => {
+    const before = named.get(name)
+    named.set(name, typeof before === 'string' && before !== '' && typeof value === 'string' && value !== '' ? `${before},${value}` : value)
+  }
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index] ?? ''
     if (token === '--') {
@@ -92,13 +106,13 @@ export function parseArgv(argv: readonly string[], shorts: Readonly<Record<strin
     if (long?.groups) {
       const name = long.groups.name ?? ''
       if (long.groups.value !== undefined) {
-        named.set(normaliseName(name), long.groups.value)
+        put(normaliseName(name), long.groups.value)
       } else if (name.startsWith('no-')) {
         named.set(normaliseName(name.slice(3)), 'false')
       } else {
         const next = argv[index + 1]
         if (next !== undefined && !next.startsWith('-') && !/^[A-Za-z][\w-]*=/u.test(next)) {
-          named.set(normaliseName(name), next)
+          put(normaliseName(name), next)
           index += 1
         } else {
           named.set(normaliseName(name), true)
@@ -115,7 +129,7 @@ export function parseArgv(argv: readonly string[], shorts: Readonly<Record<strin
     }
     const assignment = /^(?<name>[A-Za-z][\w-]*)=(?<value>.*)$/su.exec(token)
     if (assignment?.groups) {
-      named.set(normaliseName(assignment.groups.name ?? ''), assignment.groups.value ?? '')
+      put(normaliseName(assignment.groups.name ?? ''), assignment.groups.value ?? '')
       continue
     }
     positional.push(token)
@@ -142,6 +156,23 @@ function checkChoice(key: string, spec: StringOption | ListOption, value: string
   return value
 }
 
+const UNIT_MS = { ms: 1, s: 1000, m: 60_000, h: 3_600_000 } as const
+
+/** `500ms`, `10s`, `1.5m`, `1h`, or a bare number of seconds → milliseconds; undefined when it is not a duration. */
+export function parseDuration(text: string): number | undefined {
+  const match = /^(?<amount>\d+(?:\.\d+)?)\s*(?<unit>ms|s|m|h)?$/u.exec(text.trim().toLowerCase())
+  if (!match?.groups) {
+    return undefined
+  }
+  return Math.round(Number(match.groups.amount) * UNIT_MS[(match.groups.unit ?? 's') as keyof typeof UNIT_MS])
+}
+
+/** Milliseconds as the shortest readable duration: 500ms, 10s, 1m, 1.5h. */
+export function formatDuration(ms: number): string {
+  const [unit, size] = ms >= 3_600_000 ? ['h', 3_600_000] : ms >= 60_000 ? ['m', 60_000] : ms >= 1000 ? ['s', 1000] : ['ms', 1]
+  return `${Number((ms / size).toFixed(2))}${unit}`
+}
+
 /** Turns a raw value into the option's type, or explains what is wrong. */
 export function convert(key: string, spec: OptionSpec, raw: string | true): unknown {
   switch (spec.type) {
@@ -165,6 +196,17 @@ export function convert(key: string, spec: OptionSpec, raw: string | true): unkn
       }
       if ((spec.min !== undefined && value < spec.min) || (spec.max !== undefined && value > spec.max)) {
         throw new CliError(`${spelling(key)}: ${value} is outside ${spec.min ?? '-∞'}…${spec.max ?? '∞'}`)
+      }
+      return value
+    }
+    case 'duration': {
+      const value = raw === true ? undefined : parseDuration(raw)
+      if (value === undefined) {
+        throw new CliError(`${spelling(key)}: "${raw === true ? '' : raw}" is not a duration — e.g. 500ms, 10s, 1m, 1h`)
+      }
+      const min = spec.min === undefined ? undefined : parseDuration(spec.min)
+      if (min !== undefined && value < min) {
+        throw new CliError(`${spelling(key)}: ${formatDuration(value)} is shorter than ${formatDuration(min)}`)
       }
       return value
     }
@@ -197,6 +239,8 @@ async function ask(key: string, spec: OptionSpec, terminal: Terminal): Promise<u
         : convert(key, spec, await text(question, { terminal, validate: value => (value === '' ? 'Give at least one value' : undefined) }))
     case 'number':
       return convert(key, spec, await text(question, { terminal, default: spec.default?.toString(), validate: value => problemOf(key, spec, value) }))
+    case 'duration':
+      return convert(key, spec, await text(question, { terminal, default: spec.default, placeholder: '10s, 1m, 1h', validate: value => problemOf(key, spec, value) }))
     default:
       return spec.choices
         ? await select(question, spec.choices, { terminal, initial: spec.default })
@@ -241,7 +285,7 @@ export async function resolveValues<O extends OptionSpecs>(specs: O, parsed: Par
       // one question at a time, in the order the options are declared
       values[key] = await ask(key, spec, options.terminal)
     } else if (spec.default !== undefined) {
-      values[key] = Array.isArray(spec.default) ? [...spec.default] : spec.default
+      values[key] = spec.type === 'duration' ? convert(key, spec, spec.default) : Array.isArray(spec.default) ? [...spec.default] : spec.default
     } else if (spec.required) {
       const asked = spec.ask ? ' (there is no terminal to ask in)' : ''
       const choices = describeChoices(spec)
@@ -255,6 +299,9 @@ export async function resolveValues<O extends OptionSpecs>(specs: O, parsed: Par
 
 /** "one of dev, prod" / "a comma list of api, worker, scheduler or all" */
 export function describeChoices(spec: OptionSpec): string {
+  if (spec.type === 'duration') {
+    return `a duration: 500ms, 10s, 1m, 1h${spec.min ? ` (at least ${spec.min})` : ''}`
+  }
   if (spec.type !== 'string' && spec.type !== 'list') {
     return ''
   }

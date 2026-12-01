@@ -4,30 +4,33 @@ A small toolkit for friendly command-line tools in Node.js. **No runtime depende
 
 - **Typed options, declared once.** Parsing, validation with clear errors, and a generated `--help`. They take
   `--stage prod`, `--stage=prod` and make-style `STAGE=prod`, comma lists, `all`, aliases and environment variables.
-- **Missing answers are asked, never guessed.** Arrow-key pickers (one choice or check boxes), yes / no and text.
-  Without a terminal (CI) a missing answer is an error that says how to pass it.
-- **Guards for dangerous runs.** Production (or anything you mark as protected) is confirmed first: a yes / no, or
-  typing its name. `--yes` confirms in scripts.
-- **Consistent output.** `✓ ✗ ⚠` messages, tables and timed tasks go to stderr; data goes to stdout, so pipes stay
-  clean.
+- **Missing answers are asked, never guessed.** Prompts drawn as cards in colour: a picker you can filter by typing,
+  check boxes, a Yes / No toggle, text and passwords. An answered card collapses to one line. Without a terminal (CI)
+  a missing answer is an error that says how to pass it.
+- **Guards for dangerous runs.** Production (or anything you mark as protected) is confirmed first, in a red danger
+  box: a Yes / No (default No), or typing its name. `--yes` confirms in scripts.
+- **Consistent output.** `✓ ✗ ▲ ℹ` messages, spinners for tasks, bordered tables, boxes and badges go to stderr; data
+  goes to stdout, so pipes stay clean. Without a terminal (or with `NO_COLOR`) it is all plain text.
 - **Programs of commands.** `tool <command>` dispatches to the command; with no command and a terminal, you pick one
   from a menu.
 
 ```text
 $ tool restart
-? Environment  (↑/↓ move · enter choose)
-❯ ● dev
-  ○ prod
-✔ Environment · prod
-? Services to restart  (↑/↓ move · space tick · a all · enter confirm)
-❯ ◉ api
-  ◉ worker
-  ◯ scheduler
-✔ Services to restart · api, worker
-⚠  About to restart api, worker in PROD.
-? Are you sure? [y/N] y
+◇  Environment
+│  prod
+◆  Services to restart  2 of 3 selected
+│  › ◼ api
+│    ◼ worker
+│    ◻ scheduler
+└   ↑↓  move   space  select   a  all   enter  confirm
+
+╭─  DANGER  ────────────────────────────╮
+│ About to restart api, worker in PROD. │
+╰───────────────────────────────────────╯
+◇  Are you sure?
+│  Yes, go ahead
 ✓ restart api in prod (1.2 s)
-✓ restart worker in prod (0.9 s)
+⠹ restart worker in prod (0.4 s)
 ```
 
 ## Install
@@ -93,6 +96,7 @@ Declare options as an object. The key is the option's name, and its type decides
 | `list`    | `string[]` | a comma list; `choices`, `aliases`, `all: true` (accepts `all` = every choice), `default`           |
 | `number`  | `number`   | `integer`, `min`, `max`, `default`                                                                  |
 | `boolean` | `boolean`  | `default` (false when not given); `--flag`, `--no-flag`, `FLAG=yes/no`                              |
+| `duration`| `number`   | milliseconds from `500ms`, `10s`, `1m`, `1h` (a bare number is seconds); `default` (e.g. `'1s'`), `min` |
 
 Every option also takes:
 
@@ -108,7 +112,8 @@ terminal), then the `default`. A `required` option still missing after that is a
 
 **Spelling.** Option `batchSize` can be passed as `--batch-size 50`, `--batch-size=50`, `BATCH_SIZE=50` or
 `batch-size=50`. An empty value (`STAGE=`, which is what `make` passes for an unset variable) counts as not given. An
-unknown argument is an error, so typos never pass silently.
+unknown argument is an error, so typos never pass silently. An option given twice (`--id 1 --id 2`) joins into a comma
+list, which a `list` option reads as both values.
 
 **Built-in flags** on every command: `--help` / `-h`, and `--yes` / `-y` (confirm guards, for scripts and CI).
 
@@ -126,7 +131,9 @@ defineCommand({ name, description, group?, options?, examples?, guard?, run })
 - `runCommand(command, argv?, options?)` runs one command and resolves to its exit code (it never throws).
 - `runProgram({ name, description, commands }, argv?, options?)`: the first argument names the command. With no command
   and a terminal it shows a menu to pick from; with `--help`, or no terminal, it prints the commands by `group`.
-- `main(commandOrProgram)` runs it and sets `process.exitCode`. Use it as the last line of a script.
+- `main(commandOrProgram, { onExit?, exit? })` runs it and sets `process.exitCode`. Use it as the last line of a
+  script; `onExit` runs afterwards whatever happened (close a database connection), `exit: true` ends the process for
+  scripts whose open handles would keep it alive.
 
 **Exit codes:**
 
@@ -150,16 +157,18 @@ import { confirm, confirmDanger, multiselect, select, text } from '@zoeapp/cli'
 const stage = await select('Environment', ['dev', 'prod'])
 const services = await multiselect('Services', [{ value: 'api', hint: 'the HTTP API' }, 'worker'], { min: 1 })
 const go = await confirm('Continue?', { default: true })
-const name = await text('Release name', { validate: value => (value.length < 3 ? 'At least 3 letters' : undefined) })
+const name = await text('Release name', { placeholder: 'v1.2.3', validate: value => (value.length < 3 ? 'At least 3 letters' : undefined) })
+const token = await password('API token')
 await confirmDanger('About to drop the cache in PROD.', { typeToConfirm: 'prod' })
 ```
 
 | Prompt         | Keys                                                                  |
 | -------------- | --------------------------------------------------------------------- |
-| `select`       | ↑ / ↓ (or k / j) move, enter chooses                                  |
+| `select`       | ↑ / ↓ move, typing filters, backspace edits the filter, enter chooses |
 | `multiselect`  | ↑ / ↓ move, space ticks, `a` ticks or clears all, enter confirms      |
-| `confirm`      | `y` / `yes` / `n` / `no`; enter takes the default                     |
-| `text`         | a line; enter takes the default; `validate` asks again                |
+| `confirm`      | ← / → switch, `y` / `n` choose, enter confirms (starts on the default)|
+| `text`         | type, backspace, enter (the default when empty); `validate` errors inline |
+| `password`     | like `text`, shown as •                                               |
 | all            | Ctrl-C cancels (`CancelledError`, exit 130)                           |
 
 Without a terminal (no TTY, or the `CI` variable set), every prompt throws a `CliError` instead of waiting forever.
@@ -167,18 +176,68 @@ Without a terminal (no TTY, or the `CI` variable set), every prompt throws a `Cl
 ## Output
 
 ```ts
+ui.intro('tool', 'Operator tools')   // ┌  tool  Operator tools
 ui.success('deployed')   // ✓ deployed
-ui.warn('slow')          // ⚠  slow
+ui.warn('slow')          // ▲ slow
 ui.error('failed')       // ✗ failed
 ui.info('note')          // ℹ note
 ui.detail('more')        //   more (dimmed)
 ui.heading('Status')
-ui.table(rows, ['service', 'running'])
+ui.table(rows, ['service', 'running'], { maxWidth: 60 })   // bordered, numbers right-aligned, long cells cut with …
+ui.box(['3 rows will change'], { title: 'Plan', tone: 'warning' })
+ui.keyValue({ stage: 'prod', services: 'api' })
+ui.success(`${ui.badge('PROD', 'danger')} restarted`)
+ui.divider('Logs')
+await ui.watch(10_000, () => showStatus(), { title: 'status' })   // ↻ status  every 10s · 12:00:01 · Ctrl-C stops
+ui.outro('All done')
 ui.data({ id: 1 })       // JSON on stdout
-await ui.task('migrate', () => migrate())   // … migrate  →  ✓ migrate (1.4 s) / ✗ migrate (0.2 s)
+await ui.task('migrate', () => migrate())   // ⠹ migrate (0.8 s)  →  ✓ migrate (1.4 s) / ✗ migrate (0.2 s)
 ```
 
-Messages go to **stderr**, data to **stdout**. Colours are off when stderr isn't a terminal, or when `NO_COLOR` is set.
+`ui.badge` answers a string to put inside any message. The building blocks are exported too: `badge`, `keyCap`,
+`drawBox`, `paint` (ANSI styles, a no-op without colours), `stripAnsi`, `visibleWidth`, `truncate`, `TONE` and `SYMBOL`.
+
+Messages go to **stderr**, data to **stdout**. Colours (and spinners and redrawn cards) are off when stderr isn't a
+terminal, or when `NO_COLOR` is set: everything then prints as plain text.
+
+## Reference
+
+Everything else that's exported, for when the high-level pieces aren't enough.
+
+**Prompt options**
+
+| Prompt          | Options                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| `select`        | `initial` (the value highlighted first), `maxItems` (rows before it scrolls, default 8)  |
+| `multiselect`   | `initial` (values ticked first), `min` (default 1), `maxItems`                           |
+| `confirm`       | `default` (false), `yes` / `no` (the two labels)                                          |
+| `text`          | `default` (taken on an empty enter), `placeholder`, `validate`, `mask`                    |
+| `password`      | `placeholder`, `validate`                                                                 |
+| `confirmDanger` | `typeToConfirm` (the word to type instead of a Yes / No)                                  |
+| all             | `terminal` (where to ask; default `processTerminal()`)                                    |
+
+**Environments.** `environmentOption({ environments, aliases?, description? })` builds the required, asked-when-missing
+option; which environments need a confirmation is decided by the guard:
+`environmentGuard(environment, ['prod'], 'restart the API', { typeToConfirm: true })`.
+
+**Terminal and output**
+
+- `processTerminal(env?)`: the process's own terminal (stdin, stderr for messages, stdout for data), with
+  `interactive` and `color` worked out from TTYs, `CI`, `NO_COLOR` and `TERM`.
+- `createUi(terminal?)`: the `ui` a command's `run` receives, for use outside a command.
+- `columnsOf(terminal)`: its width (80 when unknown).
+
+**Arguments, for custom parsing**
+
+- `parseArgv(argv, shorts?)`: `{ named, positional }` from `--name value`, `--name=value`, `-y`, `NAME=value`.
+- `resolveValues(specs, parsed, { terminal, env? })`: the typed values, asking or failing as `runCommand` does.
+- `convert(key, spec, raw)`: one raw value to its type, or a `CliError`.
+- `normaliseName`, `spelling`, `describeChoices`: how names are matched and shown.
+- `parseDuration('10s')` → `10000`, `formatDuration(90000)` → `1.5m`.
+- `BUILT_IN`: the flags every command accepts (`help`, `h`, `yes`, `y`).
+
+**Help text.** `formatCommandHelp(command, terminal, invocation?)` and `formatProgramHelp(program, terminal)` return
+what `--help` prints.
 
 ## Testing your commands
 
@@ -197,6 +256,9 @@ setTimeout(() => input.write('\u001B[B'), 5)   // ↓
 setTimeout(() => input.write('\r'), 10)        // enter
 const code = await runCommand(restart, ['SERVICES=api'], { terminal, env: {} })
 ```
+
+With `color: false` a prompt card prints only its first and its last frame (no in-place redraws), so `printed` is
+plain, readable text to assert on, e.g. `◇  Services to restart\n│  api`.
 
 ## Developing
 
