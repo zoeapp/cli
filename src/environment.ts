@@ -7,8 +7,6 @@ export interface EnvironmentConfig<E extends string> {
   environments: readonly E[]
   /** other spellings: `{ development: 'dev', production: 'prod' }` */
   aliases?: Readonly<Record<string, E>>
-  /** the ones a command must confirm before acting on (default: none) */
-  protected?: readonly E[]
   description?: string
 }
 

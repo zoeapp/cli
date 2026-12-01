@@ -15,10 +15,11 @@ const restart = defineCommand({
   examples: ['node examples/deploy.js restart STAGE=dev SERVICES=api,worker', 'node examples/deploy.js restart --stage prod --services all --yes'],
   guard: ({ stage, services }) => environmentGuard(stage, ['prod'], `restart ${services.join(', ')}`),
   async run({ args, ui }) {
+    ui.keyValue({ environment: args.stage, services: args.services.join(', ') })
     for (const service of args.services) {
       await ui.task(`restart ${service} in ${args.stage}`, () => new Promise(resolve => setTimeout(resolve, 300)))
     }
-    ui.success('done (nothing was really restarted — this is an example)')
+    ui.outro('done — nothing was really restarted, this is an example')
   },
 })
 

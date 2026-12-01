@@ -1,7 +1,7 @@
 import { BUILT_IN, describeChoices, parseArgv, resolveValues, spelling } from './args'
 import { CancelledError, CliError } from './errors'
 import { confirmDanger, select } from './prompts'
-import { paint, processTerminal } from './terminal'
+import { badge, paint, processTerminal } from './terminal'
 import { createUi } from './ui'
 
 import type { OptionSpec, OptionSpecs, Values } from './args'
@@ -58,26 +58,38 @@ export interface RunOptions {
   invocation?: string
 }
 
+/** A help section: a heading, then aligned `name  description` rows (a second, dimmed line for the details). */
+function section(terminal: Pick<Terminal, 'color'>, heading: string, rows: ReadonlyArray<readonly [string, string, string?]>): string[] {
+  const width = Math.max(...rows.map(([name]) => name.length))
+  return [
+    '',
+    paint(terminal, ['bold', 'cyan'], heading.toUpperCase()),
+    ...rows.flatMap(([name, description, details]) => [
+      `  ${paint(terminal, 'bold', name.padEnd(width))}   ${description}`.trimEnd(),
+      ...(details ? [`  ${' '.repeat(width)}   ${paint(terminal, 'dim', details)}`] : []),
+    ]),
+  ]
+}
+
 /** --help for one command: usage, options with their choices / defaults / env, examples. */
 export function formatCommandHelp(spec: CommandSpec<any>, terminal: Pick<Terminal, 'color'>, invocation = spec.name): string {
-  const options = Object.entries((spec.options ?? {}) as OptionSpecs)
-  const lines = [paint(terminal, 'bold', spec.description), '', `${paint(terminal, 'bold', 'Usage:')} ${invocation} [options]`]
-  if (options.length > 0) {
-    lines.push('', paint(terminal, 'bold', 'Options:'))
-    for (const [key, option] of options) {
-      const facts = [
-        describeChoices(option),
-        option.required ? 'required' : '',
-        option.default !== undefined ? `default ${Array.isArray(option.default) ? option.default.join(',') : String(option.default)}` : '',
-        option.env ? `env ${option.env}` : '',
-        option.ask ? 'asked when missing' : '',
-      ].filter(Boolean)
-      lines.push(`  ${paint(terminal, 'cyan', spelling(key))}`, `      ${option.description}${facts.length ? paint(terminal, 'dim', ` (${facts.join(' · ')})`) : ''}`)
-    }
-  }
-  lines.push(`  ${paint(terminal, 'cyan', '--yes / -y')}`, '      skip confirmations (for scripts and CI)', `  ${paint(terminal, 'cyan', '--help / -h')}`, '      this help')
+  const options = Object.entries((spec.options ?? {}) as OptionSpecs).map(([key, option]): [string, string, string?] => {
+    const facts = [
+      describeChoices(option),
+      option.required ? 'required' : '',
+      option.default !== undefined ? `default ${Array.isArray(option.default) ? option.default.join(',') : String(option.default)}` : '',
+      option.env ? `env ${option.env}` : '',
+      option.ask ? 'asked when missing' : '',
+    ].filter(Boolean)
+    return [spelling(key), option.description, facts.join(' · ') || undefined]
+  })
+  const lines = [
+    `${badge(terminal, invocation)}  ${spec.description}`,
+    ...section(terminal, 'Usage', [[`${invocation} [options]`, '']]),
+    ...section(terminal, 'Options', [...options, ['--yes / -y', 'skip confirmations (for scripts and CI)'], ['--help / -h', 'this help']]),
+  ]
   if (spec.examples?.length) {
-    lines.push('', paint(terminal, 'bold', 'Examples:'), ...spec.examples.map(example => `  ${example}`))
+    lines.push('', paint(terminal, ['bold', 'cyan'], 'EXAMPLES'), ...spec.examples.map(example => `  ${paint(terminal, 'gray', '$')} ${example}`))
   }
   return `${lines.join('\n')}\n`
 }
@@ -89,14 +101,14 @@ export function formatProgramHelp(program: ProgramSpec, terminal: Pick<Terminal,
     const group = command.group ?? 'Commands'
     groups.set(group, [...(groups.get(group) ?? []), command])
   }
-  const width = Math.max(...program.commands.map(command => command.name.length))
-  const lines = program.description ? [paint(terminal, 'bold', program.description), ''] : []
-  lines.push(`${paint(terminal, 'bold', 'Usage:')} ${program.name} <command> [options]   (no command: pick one)`)
+  const lines = [
+    `${badge(terminal, program.name)}${program.description ? `  ${program.description}` : ''}`,
+    ...section(terminal, 'Usage', [[`${program.name} <command> [options]`, paint(terminal, 'dim', 'no command: pick one from a menu')]]),
+  ]
   for (const [group, commands] of groups) {
-    lines.push('', paint(terminal, 'bold', group))
-    commands.forEach(command => lines.push(`  ${paint(terminal, 'cyan', command.name.padEnd(width))}  ${command.description}`))
+    lines.push(...section(terminal, group, commands.map(command => [command.name, command.description] as const)))
   }
-  lines.push('', `${program.name} <command> --help shows a command's options.`)
+  lines.push('', paint(terminal, 'dim', `${program.name} <command> --help shows a command's options.`))
   return `${lines.join('\n')}\n`
 }
 
@@ -163,6 +175,7 @@ export async function runProgram(program: ProgramSpec, argv: readonly string[] =
         terminal.output.write(formatProgramHelp(program, terminal))
         return 0
       }
+      ui.intro(program.name, program.description)
       const width = Math.max(...program.commands.map(command => command.name.length))
       const picked = await select('Which command?', program.commands.map(command => ({
         value: command.name,
@@ -181,11 +194,28 @@ export async function runProgram(program: ProgramSpec, argv: readonly string[] =
   }
 }
 
-/** For a script's last line: runs it and sets the process exit code. `BUILT_IN` flags work everywhere. */
-export function main(target: CommandSpec<any> | ProgramSpec, options: RunOptions = {}): void {
+export interface MainOptions extends RunOptions {
+  /** runs after the command, whatever its outcome: close database connections, queues, … */
+  onExit?: () => Promise<void> | void
+  /** end the process once done (for scripts whose open handles would keep it alive) */
+  exit?: boolean
+}
+
+/** For a script's last line: runs it, then `onExit`, and sets the process exit code. `BUILT_IN` flags work everywhere. */
+export function main(target: CommandSpec<any> | ProgramSpec, options: MainOptions = {}): void {
   const run = 'commands' in target ? runProgram(target, process.argv.slice(2), options) : runCommand(target, process.argv.slice(2), options)
-  void run.then(code => {
-    process.exitCode = code
+  void run.then(async code => {
+    let exitCode = code
+    try {
+      await options.onExit?.()
+    } catch (err) {
+      process.stderr.write(`cleanup failed: ${err instanceof Error ? err.message : String(err)}\n`)
+      exitCode = exitCode || 1
+    }
+    process.exitCode = exitCode
+    if (options.exit) {
+      process.exit(exitCode)
+    }
   })
 }
 
