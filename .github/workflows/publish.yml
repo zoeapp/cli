@@ -1,14 +1,17 @@
 name: Publish
 
-# Push a tag `vX.Y.Z` that matches package.json's version: the package is tested, built and published to GitHub
-# Packages (private to the zoeapp organisation), and a GitHub release is created from the CHANGELOG entry.
+# Push a tag `vX.Y.Z` that matches package.json's version: the package is tested, built and published to the public
+# npm registry, and a GitHub release is created from the CHANGELOG entry.
+#
+# npm sign-in is trusted publishing (OIDC): npmjs.com trusts this workflow file in this repository, so no npm token
+# is stored. Renaming this file breaks that trust until the package's trusted publisher is updated.
 on:
   push:
     tags: ['v*']
 
 permissions:
-  contents: write
-  packages: write
+  contents: write # the GitHub release
+  id-token: write # the OIDC token npm exchanges for a publish credential
 
 jobs:
   publish:
@@ -19,8 +22,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          registry-url: https://npm.pkg.github.com
-          scope: '@zoeapp'
+          registry-url: https://registry.npmjs.org
       - name: The tag matches the version
         run: |
           version="v$(node -p "require('./package.json').version")"
@@ -30,9 +32,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # trusted publishing needs npm 11.5.1 or newer; Node 22 ships npm 10
+      - run: npm install -g npm@11
       - run: npm publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

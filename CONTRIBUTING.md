@@ -31,8 +31,8 @@ company's own services, so changes are held to what those services can run.
 
 ## Licence
 
-The package is currently published without an open-source licence (`UNLICENSED`). If that matters for your
-contribution or your use of the code, open an issue before investing time.
+The package is released under the [MIT licence](LICENSE). By opening a pull request you agree that your contribution
+is released under the same licence.
 
 ## Security
 

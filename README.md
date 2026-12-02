@@ -35,21 +35,11 @@ $ tool restart
 
 ## Install
 
-The package lives in GitHub Packages, private to the `zoeapp` organisation.
+```sh
+npm install @zoeapp/cli
+```
 
-1. In the project that uses it, add an `.npmrc` (commit it; it holds no secret):
-   ```ini
-   @zoeapp:registry=https://npm.pkg.github.com
-   ```
-2. Give npm a token that can read packages, **outside the repository**:
-   - **On your machine:** `npm login --scope=@zoeapp --auth-type=legacy --registry=https://npm.pkg.github.com` with a
-     GitHub token that has `read:packages`, or add `//npm.pkg.github.com/:_authToken=<token>` to your user
-     `~/.npmrc`. If you use the GitHub CLI: `gh auth refresh -s read:packages`, then
-     `echo "//npm.pkg.github.com/:_authToken=$(gh auth token)" >> ~/.npmrc`.
-   - **In GitHub Actions:** `actions/setup-node` with `registry-url: https://npm.pkg.github.com`, and
-     `NODE_AUTH_TOKEN: ${{ secrets.<a token with read:packages> }}`.
-   - **In Docker builds:** pass the token as a build secret, never as a build argument.
-3. `npm install @zoeapp/cli`
+The package is public on [npm](https://www.npmjs.com/package/@zoeapp/cli): no token, no `.npmrc`.
 
 Node.js 22 or newer (the version zoe-api runs on). It ships CommonJS with type declarations, so it works from TypeScript, `require` and `import`.
 
@@ -282,10 +272,15 @@ Dependabot keeps npm and the GitHub Actions up to date.
 1. Update `CHANGELOG.md` (a `## X.Y.Z` section) and the version: `npm version X.Y.Z --no-git-tag-version`.
 2. Merge to `master`, then tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. The **Publish** workflow checks the tag matches `package.json`, runs the audit, the type-check, the tests and the
-   build, publishes to GitHub Packages and creates a GitHub release from the CHANGELOG section.
+   build, publishes to npm and creates a GitHub release from the CHANGELOG section. It signs in to npm through
+   trusted publishing (OIDC): no npm token is stored anywhere, and the release carries a provenance statement.
 
 Versions follow [semver](https://semver.org/). Before 1.0 a minor version may change the API.
 
 ## Author
 
 Valeh Asadli
+
+## Licence
+
+[MIT](LICENSE) © Cosmic Latte

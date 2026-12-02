@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1
+
+No change to the code.
+
+- Released under the MIT licence.
+- Published to the public npm registry: `npm install @zoeapp/cli` needs no token and no `.npmrc`. Versions up to
+  0.6.0 stay in GitHub Packages; projects that pinned the `@zoeapp` scope to `npm.pkg.github.com` drop that line.
+
 ## 0.6.0
 
 No change to the API or to how it behaves: the published JavaScript is the same as 0.5.0.
