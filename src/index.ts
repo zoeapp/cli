@@ -1,5 +1,5 @@
 /**
- * @zoeapp/cli — a small, dependency-free toolkit for friendly command-line tools.
+ * @cosmiclatte/cli — a small, dependency-free toolkit for friendly command-line tools.
  *
  *   defineCommand / runCommand / runProgram / main   commands with typed options, --help, guards and exit codes
  *   select / multiselect / confirm / text / password / confirmDanger   interactive prompts drawn as cards (arrow keys, space, enter)

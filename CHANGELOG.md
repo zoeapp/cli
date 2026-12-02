@@ -4,9 +4,11 @@
 
 No change to the code.
 
+- **Renamed to `@cosmiclatte/cli`** (it was `@zoeapp/cli`): change the dependency and the imports. The API is the same.
+- Published to the public npm registry: `npm install @cosmiclatte/cli` needs no token and no `.npmrc`. Versions up
+  to 0.6.0 stay in GitHub Packages as `@zoeapp/cli`; projects that pinned the `@zoeapp` scope to
+  `npm.pkg.github.com` drop that line.
 - Released under the MIT licence.
-- Published to the public npm registry: `npm install @zoeapp/cli` needs no token and no `.npmrc`. Versions up to
-  0.6.0 stay in GitHub Packages; projects that pinned the `@zoeapp` scope to `npm.pkg.github.com` drop that line.
 
 ## 0.6.0
 
