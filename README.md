@@ -1,4 +1,4 @@
-# @zoeapp/cli
+# @cosmiclatte/cli
 
 A small toolkit for friendly command-line tools in Node.js. **No runtime dependencies.**
 
@@ -36,17 +36,17 @@ $ tool restart
 ## Install
 
 ```sh
-npm install @zoeapp/cli
+npm install @cosmiclatte/cli
 ```
 
-The package is public on [npm](https://www.npmjs.com/package/@zoeapp/cli): no token, no `.npmrc`.
+The package is public on [npm](https://www.npmjs.com/package/@cosmiclatte/cli): no token, no `.npmrc`.
 
 Node.js 22 or newer (the version zoe-api runs on). It ships CommonJS with type declarations, so it works from TypeScript, `require` and `import`.
 
 ## Quick start
 
 ```ts
-import { defineCommand, environmentGuard, environmentOption, main } from '@zoeapp/cli'
+import { defineCommand, environmentGuard, environmentOption, main } from '@cosmiclatte/cli'
 
 const restart = defineCommand({
   name: 'restart',
@@ -142,7 +142,7 @@ error is a bug and is printed with its stack.
 You can use the prompts on their own:
 
 ```ts
-import { confirm, confirmDanger, multiselect, select, text } from '@zoeapp/cli'
+import { confirm, confirmDanger, multiselect, select, text } from '@cosmiclatte/cli'
 
 const stage = await select('Environment', ['dev', 'prod'])
 const services = await multiselect('Services', [{ value: 'api', hint: 'the HTTP API' }, 'worker'], { min: 1 })
@@ -235,7 +235,7 @@ Every function takes a `terminal`, so tests can feed keys and read what was prin
 
 ```ts
 import { PassThrough, Writable } from 'node:stream'
-import { runCommand } from '@zoeapp/cli'
+import { runCommand } from '@cosmiclatte/cli'
 
 const input = new PassThrough()
 let printed = ''
