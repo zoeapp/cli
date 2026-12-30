@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.2
+
+No change to the API or to how it behaves: the published JavaScript and type definitions are the same as 0.6.1.
+
+- Built with TypeScript 7.1 and the latest Node 22 types.
+- Bug reports, feature requests and questions go through issue forms; pull requests are opened by the
+  maintainers only. See `CONTRIBUTING.md`.
+
 ## 0.6.1
 
 No change to the code.
