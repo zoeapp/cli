@@ -24,8 +24,8 @@ from there. You are free to fork and change the code for your own use under the 
   type definitions that older supported TypeScript versions still accept.
 - Branch from `master`; `npm run typecheck && npm test && npm run build` must pass; add a `CHANGELOG.md` entry for
   anything a user of the package would notice. Commit and PR titles follow Conventional Commits.
-- `master` is protected: no direct pushes, no force pushes, linear history. Every pull request needs green CI
-  (tests on Node 22 and 24, package contents, security audit) and an approval from a code owner.
+- `master` is protected: no direct pushes, no force pushes, linear history. Every change arrives by pull request
+  and needs green CI (tests on Node 22 and 24, package contents, security audit).
 - Only maintainers merge, and only maintainers create `v*` release tags, which is what publishes a release.
 
 ## Licence
