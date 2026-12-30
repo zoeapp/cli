@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3
+
+Replaces 0.6.2, which was withdrawn from npm. The content is the same: no change to the API or to how it
+behaves since 0.6.1.
+
 ## 0.6.2
 
 No change to the API or to how it behaves: the published JavaScript and type definitions are the same as 0.6.1.
