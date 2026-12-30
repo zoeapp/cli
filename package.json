@@ -1,6 +1,6 @@
 {
   "name": "@cosmiclatte/cli",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "A small, dependency-free toolkit for friendly command-line tools: typed arguments, interactive pickers, environment guards and consistent output.",
   "license": "MIT",
   "author": "Valeh Asadli",
