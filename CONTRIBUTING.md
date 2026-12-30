@@ -10,7 +10,7 @@ label; blank issues are turned off. A maintainer triages every issue and decides
 
 ## Pull requests are closed to the public
 
-Only the maintainers listed in `.github/CODEOWNERS` can open pull requests; GitHub refuses them from anyone else.
+Only the maintainers can open pull requests; GitHub refuses them from anyone else.
 If you have a fix in mind, describe it in an issue, with a code sketch if that helps, and a maintainer will take it
 from there. You are free to fork and change the code for your own use under the licence.
 
